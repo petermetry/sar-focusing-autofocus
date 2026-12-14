@@ -11,9 +11,13 @@ This project implements and evaluates stripmap SAR image formation for an airbor
   - the depth of focus of a single reference filter, and grouping range cells under a phase-error budget;
   - Phase-Difference autofocus.
 
-![Airborne side-looking SAR payload and acquisition geometry](figures/airborne_sar_geometry.png)
+![Airborne side-looking SAR payload, perspective view](figures/airborne_sar_3d_view.png)
 
-*The simulated system: a side-looking X-band SAR antenna on an aircraft at 12.5 km, looking 70 deg off nadir. Top: cross-track geometry, angles to scale. Bottom: along-track view of the synthetic aperture over a point target; the 1.7 deg azimuth beam is drawn much wider than it is.*
+*The simulated system: a side-looking X-band SAR antenna (orange) on an aircraft flying at 200 m/s and 12.5 km altitude. The beam looks 70 deg off nadir and illuminates a point target at 36.5 km slant range over a 1.1 km synthetic aperture (faded aircraft: start and end of the aperture). Not to scale.*
+
+![Airborne side-looking SAR payload, cross-track and along-track views](figures/airborne_sar_geometry.png)
+
+*The same geometry in two views. Top: cross-track, with the 70 deg look angle to scale. Bottom: along-track view of the synthetic aperture; the 1.7 deg azimuth beam is drawn much wider than it is.*
 
 Every number below is produced by the scripts in this repository and saved in [`results/`](results). Every figure is in [`figures/`](figures).
 
@@ -22,7 +26,7 @@ Every number below is produced by the scripts in this repository and saved in [`
 | `sar_utils.py` | shared tools: RDA, RCMC, matched filters, Map Drift, Contrast Optimisation, impulse-response metrics |
 | `rda_velocity_autofocus.py` | range-Doppler focusing and velocity autofocus (scenes A, B, C) |
 | `wide_swath_focusing.py` | wide-swath focusing, depth of focus, filter grouping and Phase-Difference autofocus |
-| `geometry_illustration.py` | the payload and acquisition-geometry illustration above |
+| `geometry_illustration.py` | the two payload and acquisition-geometry illustrations above |
 | `results/*.csv, *.json` | all measured values quoted below |
 
 ## Reproduce

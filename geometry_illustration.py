@@ -1,7 +1,7 @@
 """Schematic of the airborne side-looking SAR payload and its acquisition geometry.
 
 Usage:  python geometry_illustration.py
-Writes figures/airborne_sar_geometry.png.
+Writes figures/airborne_sar_geometry.png (two 2-D views) and figures/airborne_sar_3d_view.png (perspective view).
 """
 from __future__ import annotations
 
@@ -139,16 +139,107 @@ def make_figure():
     return fig
 
 
+K_DEPTH, PHI_DEPTH = 0.55, np.deg2rad(28.0)   # oblique projection: range (y) recedes up-right into depth
+
+
+def _proj(x, y, z):
+    """Oblique projection of scene coordinates (x along-track, y ground range, z height) to the page."""
+    x, y, z = np.asarray(x, float), np.asarray(y, float), np.asarray(z, float)
+    return x + K_DEPTH * y * np.cos(PHI_DEPTH), z + K_DEPTH * y * np.sin(PHI_DEPTH)
+
+
+def _poly_p(ax, pts3, **kw):
+    u, v = _proj(*np.array(pts3, float).T)
+    ax.add_patch(Polygon(np.column_stack([u, v]), **kw))
+
+
+def make_figure_3d():
+    """Perspective-style view of the payload, its beam footprint and the synthetic aperture (not to scale)."""
+    from scipy.spatial import ConvexHull
+
+    H = 4.5
+    y0 = H * np.tan(np.deg2rad(THETA))          # ground range of the beam centre (true 70 deg geometry)
+    a_az, b_rg = 1.7, 1.7                        # footprint semi-axes (along-track, across-track)
+    fig, ax = plt.subplots(figsize=(7.2, 3.4), layout="constrained")
+    t = dict(fontsize=8, color=DARK)
+
+    _poly_p(ax, [(-5.6, -1.2, 0), (5.6, -1.2, 0), (5.6, y0 + 2.6, 0), (-5.6, y0 + 2.6, 0)], color="#F0F0F0", lw=0)
+    # beam: convex hull of the antenna and the elliptical ground footprint
+    ang = np.linspace(0, 2 * np.pi, 181)
+    fu, fv = _proj(a_az * np.cos(ang), y0 + b_rg * np.sin(ang), 0 * ang)
+    for xs in (-a_az, a_az):                     # start and end of the synthetic aperture
+        aircraft_side(ax, xs, H, s=0.75, alpha=0.3, antenna=False)
+        ax.plot(*_proj([xs, 0], [0.0, y0], [H - 0.08, 0]), color=GREY, lw=0.7, ls=(0, (4, 3)))
+    aircraft_side(ax, 0.0, H, s=1.05)
+    apex = np.array([0.0, 0.0, H - 0.07])
+    au, av = _proj(*apex)
+    pts = np.column_stack([np.r_[au, fu], np.r_[av, fv]])
+    hull = pts[ConvexHull(pts).vertices]
+    ax.add_patch(Polygon(hull, color=BLUE, alpha=0.12, lw=0, zorder=1))
+    ax.add_patch(Polygon(np.column_stack([fu, fv]), facecolor=BLUE, alpha=0.22, edgecolor=BLUE, lw=1.0, zorder=2))
+    # track, velocity, nadir, slant range, look angle
+    ax.plot(*_proj([-5.8, 5.8], [0, 0], [H, H]), color=GREY, lw=0.8, ls=(0, (6, 4)), zorder=0)
+    ax.annotate("", xy=_proj(5.6, 0, H), xytext=_proj(3.4, 0, H),
+                arrowprops=dict(arrowstyle="-|>", color=DARK, lw=1.3, mutation_scale=11))
+    ax.plot(*_proj([0, 0], [0, 0], [H - 0.2, 0]), color=DARK, lw=0.9, ls=(0, (2, 2)))
+    su, sv = _proj([apex[0], 0], [apex[1], y0], [apex[2], 0])
+    ax.plot(su, sv, color=DARK, lw=1.0, zorder=3)
+    arc = np.linspace(0, np.deg2rad(THETA), 40)
+    ax.plot(*_proj(0 * arc, 1.6 * np.sin(arc), H - 1.6 * np.cos(arc)), color=DARK, lw=0.9)
+    ax.plot(*_proj(0, y0, 0), "o", color=ORANGE, ms=4.5, zorder=7)
+    # brackets: swath (across-track, on the ground) and synthetic aperture (along-track, above the track)
+    ax.plot(*_proj([a_az + 0.6] * 2, [y0 - b_rg, y0 + b_rg], [0, 0]), color=BLUE, lw=1.4)
+    ax.plot(*_proj([-a_az, a_az], [0, 0], [H + 0.95] * 2), color=DARK, lw=0.9)
+    for xs in (-a_az, a_az):
+        ax.plot(*_proj([xs, xs], [0, 0], [H + 0.8, H + 1.1]), color=DARK, lw=0.9)
+    # ground axes
+    o = (-5.2, -0.8, 0)
+    for d, lab in (((1.6, 0, 0), "azimuth"), ((0, 2.6, 0), "range")):
+        ax.annotate("", xy=_proj(o[0] + d[0], o[1] + d[1], 0), xytext=_proj(*o),
+                    arrowprops=dict(arrowstyle="-|>", color=GREY, lw=1.0, mutation_scale=8))
+    ax.text(*_proj(o[0] + 1.8, o[1], 0), "azimuth", color=GREY, fontsize=8, va="center")
+    ax.text(*_proj(o[0], o[1] + 2.9, 0), "range", color=GREY, fontsize=8, va="bottom", ha="center")
+
+    ax.text(*_proj(0, 0, H + 1.2), r"synthetic aperture  $D_s$ = 1.1 km", ha="center", va="bottom", **t)
+    ax.text(*_proj(4.5, 0, H + 0.25), "V = 200 m/s", ha="center", va="bottom", **t)
+    nu, nv = _proj(0, 0, H * 0.4)
+    ax.text(nu - 0.25, nv, "nadir\nH = 12.5 km", ha="right", va="center", **t)
+    mu, mv = _proj(0, 1.6 * np.sin(np.deg2rad(THETA / 2)), H - 1.6 * np.cos(np.deg2rad(THETA / 2)))
+    ax.text(mu + 0.15, mv - 0.05, "70°", ha="left", va="top", **t)
+    tip = (su[0] + 0.72 * (su[1] - su[0]), sv[0] + 0.72 * (sv[1] - sv[0]))
+    ax.annotate(r"slant range  $R_0$ = 36.5 km", xy=tip, xytext=(tip[0] + 2.4, H - 0.35), ha="left", va="center",
+                **t, arrowprops=dict(arrowstyle="-", color=DARK, lw=0.7, shrinkA=2, shrinkB=1))
+    ax.annotate("point target", xy=_proj(0, y0, 0), xytext=_proj(-0.6, y0 - b_rg - 1.2, 0), ha="center", va="top",
+                color=ORANGE, fontsize=8, arrowprops=dict(arrowstyle="-", color=ORANGE, lw=0.7, shrinkA=1, shrinkB=3))
+    lu, lv = _proj(a_az + 0.6, y0 - b_rg, 0)
+    ax.text(lu + 0.25, lv - 0.05, "illuminated swath", ha="left", va="top", color=BLUE, fontsize=8)
+    ax.annotate("side-looking SAR antenna\n" r"X band, $\lambda$ = 3 cm, $d$ = 1 m, PRF = 1 kHz",
+                xy=(au, av), xytext=(-6.0, H - 1.3), color=ORANGE, fontsize=8, va="center",
+                arrowprops=dict(arrowstyle="-", color=ORANGE, lw=0.8, shrinkA=2, shrinkB=1))
+    u_min, _ = _proj(-5.9, -1.2, 0)
+    u_max, _ = _proj(5.9, y0 + 2.6, 0)
+    ax.text(u_max, -0.75, "not to scale", ha="right", va="bottom", color=GREY, fontsize=7)
+    ax.set(xlim=(u_min - 0.6, u_max + 0.2), ylim=(-0.9, H + 2.0), aspect="equal")
+    ax.set_axis_off()
+    return fig
+
+
 def main():
-    out = ROOT / "figures" / "airborne_sar_geometry.png"
-    out.parent.mkdir(exist_ok=True)
+    (ROOT / "figures").mkdir(exist_ok=True)
     fig = make_figure()
     # Methods:
     # 1. Schematic of the simulated system: generic aircraft, side-looking 1 m X-band antenna (orange).
     # 2. Cross-track view drawn with the true 70 deg off-nadir angle; elevation beamwidth chosen for the drawing.
     # 3. Along-track view not to scale: the 1.7 deg azimuth beam is drawn much wider so the aperture is visible.
     # 4. Labels use the nominal parameters: H = 12.5 km, R0 = H / cos 70 deg, V = 200 m/s, Ds = R0 lambda / d.
-    fig.savefig(out)
+    fig.savefig(ROOT / "figures" / "airborne_sar_geometry.png")
+    plt.close(fig)
+    fig = make_figure_3d()
+    # Methods: airborne_sar_3d_view.png
+    # 1. Oblique-projection schematic, not to scale: aircraft and footprint enlarged; 70 deg look angle kept.
+    # 2. Faded aircraft mark the start and end of the synthetic aperture over the point target.
+    # 3. Labels use the nominal parameters listed above.
+    fig.savefig(ROOT / "figures" / "airborne_sar_3d_view.png")
     plt.close(fig)
 
 
