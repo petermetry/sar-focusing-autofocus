@@ -11,6 +11,10 @@ This project implements and evaluates stripmap SAR image formation for an airbor
   - the depth of focus of a single reference filter, and grouping range cells under a phase-error budget;
   - Phase-Difference autofocus.
 
+![Airborne side-looking SAR payload and acquisition geometry](figures/airborne_sar_geometry.png)
+
+*The simulated system: a side-looking X-band SAR antenna on an aircraft at 12.5 km, looking 70 deg off nadir. Top: cross-track geometry, angles to scale. Bottom: along-track view of the synthetic aperture over a point target; the 1.7 deg azimuth beam is drawn much wider than it is.*
+
 Every number below is produced by the scripts in this repository and saved in [`results/`](results). Every figure is in [`figures/`](figures).
 
 | file | purpose |
@@ -18,6 +22,7 @@ Every number below is produced by the scripts in this repository and saved in [`
 | `sar_utils.py` | shared tools: RDA, RCMC, matched filters, Map Drift, Contrast Optimisation, impulse-response metrics |
 | `rda_velocity_autofocus.py` | range-Doppler focusing and velocity autofocus (scenes A, B, C) |
 | `wide_swath_focusing.py` | wide-swath focusing, depth of focus, filter grouping and Phase-Difference autofocus |
+| `geometry_illustration.py` | the payload and acquisition-geometry illustration above |
 | `results/*.csv, *.json` | all measured values quoted below |
 
 ## Reproduce
@@ -27,6 +32,7 @@ pip install -r requirements.txt
 # place scene_A.mat, scene_B.mat, scene_C.mat and swath.mat in data/ (see data/README.md)
 python rda_velocity_autofocus.py   # about 2.5 min (Contrast Optimisation runs ~85 focusings per scene)
 python wide_swath_focusing.py      # about 20 s
+python geometry_illustration.py    # illustration, about 1 s
 ```
 
 ## Key results
