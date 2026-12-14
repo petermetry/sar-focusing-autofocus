@@ -1,0 +1,13 @@
+{
+  "R0_m": 36547.55500203858,
+  "Ta_s": 5.482133250305786,
+  "aperture_samples": 5482.133250305786,
+  "Ka_Hz_per_s": 72.96429724280937,
+  "doppler_bandwidth_Hz": 400.0,
+  "azimuth_resolution_m": 0.5,
+  "azimuth_spacing_m": 0.2,
+  "rcm_at_aperture_edge_m": 4.1115999377293395,
+  "rcm_in_range_resolution_cells": 16.446399750917358,
+  "rcm_in_range_samples": 65.78559900366943,
+  "rcm_criterion_slides_m": 4.1115999377293395
+}

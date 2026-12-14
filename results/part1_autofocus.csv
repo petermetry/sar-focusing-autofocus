@@ -1,0 +1,8 @@
+dataset,V_map_drift,map_drift_iterations,V_contrast_opt,contrast_opt_evaluations,dV_map_drift,dV_contrast_opt,Ka_estimated,Ka_nominal,QPE_nominal_filter_rad,residual_RCM_nominal_m,contrast_nominal,contrast_autofocus,peak_nominal,peak_autofocus,extent90_nominal_m,extent90_autofocus_m,az_irw4_autofocus_m,rg_irw4_autofocus_m,az_pslr_autofocus_dB,az_resolution_expected_m,V_map_drift_bias_corrected
+file1_B,189.977,5,189.978,86,-10.0226,-10.0219,65.8346,72.9643,168.291,0.400186,11.4127,103.176,0.0693638,0.95094,96.6985,1.32984,0.516837,0.262543,-13.7517,0.500986,190.001
+file1_C,159.978,6,159.979,86,-40.0223,-40.0208,46.6841,72.9643,620.322,1.046,7.97606,153.43,0.0406642,0.98237,296.439,1.27982,0.608382,0.253894,-13.4487,0.594933,160.002
+file1_A,199.976,3,199.977,86,-0.0239924,-0.0228572,72.9468,72.9643,0.413188,0.000986414,104.984,106.145,0.942499,0.951089,1.39983,1.39983,0.515779,0.262506,-13.7565,0.5,200
+"simulated target, 0.25 m range resolution, true V = 200",199.973,3,,,-0.027208,,,,,,,,,,,,,,,,
+"simulated target, 0.25 m range resolution, true V = 190",189.974,5,,,-0.0258716,,,,,,,,,,,,,,,,
+"simulated target, 2 m range resolution (narrow band), true V = 200",200,1,,,4.65208e-05,,,,,,,,,,,,,,,,
+"simulated target, 2 m range resolution (narrow band), true V = 190",190,4,,,3.41781e-05,,,,,,,,,,,,,,,,
