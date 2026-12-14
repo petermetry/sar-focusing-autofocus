@@ -75,22 +75,22 @@
     "model_crosses_pi4_at_s": 4.695987056972955,
     "residual_std_rad": 0.06954221089092522
   },
-  "d_first_cell_QPE_gt_pi2": 12,
-  "d_first_cell_QPE_gt_pi2_R_m": 35833.55500203858,
-  "d_QPE_cell_before_after": [
+  "nearfilter_first_cell_QPE_gt_pi2": 12,
+  "nearfilter_first_cell_QPE_gt_pi2_R_m": 35833.55500203858,
+  "nearfilter_QPE_cell_before_after": [
     1.5536561245903706,
     1.6947556929371246
   ],
-  "d_first_cell_QPE_gt_pi2_own_aperture": 12,
-  "d_QPE_far_edge_rad": 67.71281479281093,
-  "g_expected_Keff_minus_Knominal_near": -0.002993021650127048,
-  "g_reliable_cells": 25,
-  "g_quality_min_reliable": 107749.32233185563,
-  "g_quality_max_rejected": 22.50913140486892,
-  "g_Kfit_minus_Knominal_near": -0.0033970484269616463,
-  "g_Kfit_minus_Knominal_far": -0.003284360409068654,
-  "g_iteration_change_max": 1.8866550988150266e-07,
-  "g_equiv_range_offset_m_at_fixed_V": 1.6325238740173518,
-  "g_equiv_cell_spacing_m_at_fixed_V": 3.000161555589006,
-  "g_equiv_velocity_m_s_at_fixed_R": 199.9954229447962
+  "nearfilter_first_cell_QPE_gt_pi2_own_aperture": 12,
+  "nearfilter_QPE_far_edge_rad": 67.71281479281093,
+  "autofocus_expected_Keff_minus_Knominal_near": -0.002993021650127048,
+  "autofocus_reliable_cells": 25,
+  "autofocus_quality_min_reliable": 107749.32233185563,
+  "autofocus_quality_max_rejected": 22.50913140486892,
+  "autofocus_Kfit_minus_Knominal_near": -0.0033970484269616463,
+  "autofocus_Kfit_minus_Knominal_far": -0.003284360409068654,
+  "autofocus_iteration_change_max": 1.8866550988150266e-07,
+  "autofocus_equiv_range_offset_m_at_fixed_V": 1.6325238740173518,
+  "autofocus_equiv_cell_spacing_m_at_fixed_V": 3.000161555589006,
+  "autofocus_equiv_velocity_m_s_at_fixed_R": 199.9954229447962
 }

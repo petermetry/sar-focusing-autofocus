@@ -1,18 +1,18 @@
-"""RIT homework 2026/27, Part I, exercise 2 (file2, stripmap, zero squint).
+"""Wide-swath stripmap focusing (zero squint): matched filtering, weighting, depth of focus, autofocus.
 
 The data are range compressed and range-migration corrected: every range cell
 holds the azimuth chirps of the scatterers at that slant range.
 
-(a) phase history of the near- and far-range scatterers vs the parabolic approximation
-(b) per-range-cell matched filter (maximum azimuth resolution)
-(c) Hamming-weighted filter: 4-dB resolution and PSLR vs unweighted
-(d) near-range filter applied everywhere: quadratic phase error (QPE) vs range cell
-(e) measured vs theoretical 4-dB width and peak loss for three range cells
-(f) grouping of range cells for QPE thresholds pi/4 and pi/8
-(g) autofocus (Phase Difference + range model), image contrast before/after
+1. phase history of the near- and far-range scatterers vs the parabolic approximation
+2. per-range-cell matched filter (maximum azimuth resolution)
+3. Hamming-weighted filter: 4-dB resolution and PSLR vs unweighted
+4. single near-range filter applied everywhere: quadratic phase error (QPE) vs range cell
+5. measured vs theoretical 4-dB width and peak loss for three range cells
+6. grouping of range cells for QPE thresholds pi/4 and pi/8
+7. autofocus (Phase Difference + range model), image contrast before/after
 
-Usage:  python part2_stripmap_focusing.py [--data DATA_DIR]
-Expects file2.mat in DATA_DIR (default ./data).
+Usage:  python wide_swath_focusing.py [--data DATA_DIR]
+Expects swath.mat in DATA_DIR (default ./data).
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ class Scene:
     def __init__(self, data):
         self.data = data
         self.nr, self.na = data.shape
-        self.row_c = self.nr // 2                           # 0-based row of R_CENTRE (as row 70 = 140/2 in ex. 1)
+        self.row_c = self.nr // 2                           # 0-based row of R_CENTRE (N/2, verified on the phase)
         self.R = R_CENTRE + (np.arange(self.nr) - self.row_c) * DR
         self.Ta = self.R * LAM / (D_AZ * V)
         self.Ka = 2 * V ** 2 / (LAM * self.R)
@@ -171,7 +171,7 @@ def make_groups(scene, thr):
 
 
 def phase_difference(scene, K_ref, nfft=1 << 17):
-    """Phase Difference autofocus (slides SAR_AUTOFOCUS-16..17), one estimate per range cell.
+    """Phase Difference autofocus, one estimate per range cell.
 
     Each range line is dechirped with the current rate K_ref, the product
     s(t - T/4) s*(t + T/4) is formed over the whole record and its FFT peak
@@ -219,7 +219,7 @@ def main(data_dir: pathlib.Path):
     fig_dir, res_dir = ROOT / "figures", ROOT / "results"
     fig_dir.mkdir(exist_ok=True)
     res_dir.mkdir(exist_ok=True)
-    sc = Scene(load_raw(data_dir / "file2.mat"))
+    sc = Scene(load_raw(data_dir / "swath.mat"))
     summary = {}
 
     # noise power from range cells without scatterers
@@ -232,7 +232,7 @@ def main(data_dir: pathlib.Path):
     summary["Ta_near_s"], summary["Ta_far_s"] = float(sc.Ta[0]), float(sc.Ta[-1])
     summary["Ka_near"], summary["Ka_far"] = float(sc.Ka[0]), float(sc.Ka[-1])
 
-    # ============================================================ (a) phase vs parabolic approximation
+    # ============================================================ phase vs parabolic approximation
     phase = {}
     for n in (0, sc.nr - 1):
         cc = aperture_span(sc, n)
@@ -296,14 +296,14 @@ def main(data_dir: pathlib.Path):
     # 2. Parabolic approximation -4pi/lam (R + V^2 t^2 / 2R) with nominal R, V; constant phase aligned at t = 0.
     # 3. Raw difference (thin), 101-sample running mean (thick), and the noise-free model error of the
     #    parabolic approximation with respect to the exact hyperbola (dashed).
-    fig.savefig(fig_dir / "fig2_1_phase_parabolic.png")
+    fig.savefig(fig_dir / "swath_phase_parabolic.png")
     plt.close(fig)
 
-    # ============================================================ (b) per-cell matched filter
+    # ============================================================ per-cell matched filter
     t0 = time.perf_counter()
     img_b = sc.focus(sc.Ka, sc.Ta)
     time_b = time.perf_counter() - t0
-    # ============================================================ (c) Hamming
+    # ============================================================ Hamming
     img_h = sc.focus(sc.Ka, sc.Ta, window="hamming")
     th_rect, th_ham = theory_window(None), theory_window("hamming")
     bw_m = D_AZ / 2                          # V/(Ka Ta) in metres = d/2
@@ -318,7 +318,7 @@ def main(data_dir: pathlib.Path):
                         pslr_rect_dB=th_rect["pslr"], islr_rect_dB=np.nan, peak_hamming=1.0,
                         irw4_hamming_m=th_ham["irw4"] * bw_m, pslr_hamming_dB=th_ham["pslr"],
                         islr_hamming_dB=np.nan))
-    write_csv(res_dir / "part2_bc_matched_vs_hamming.csv", rows_bc)
+    write_csv(res_dir / "swath_matched_vs_hamming.csv", rows_bc)
 
     xa = (np.arange(sc.na) - (sc.na - 1) / 2) * V / PRF
     cw0, cw1 = int(np.searchsorted(xa, -150)), int(np.searchsorted(xa, 150))   # display window |x| < 150 m
@@ -367,22 +367,22 @@ def main(data_dir: pathlib.Path):
     # 2. Images in dB of the image maximum; panel a shows |x| < 150 m, max-pooled over 2 x 2 samples for display.
     # 3. Panels d-e: range cell 249, unweighted vs Hamming-weighted filter (both normalised to unit peak for a
     #    unit target), band-limited 8x interpolation; dotted line at -4 dB.
-    fig.savefig(fig_dir / "fig2_2_matched_and_hamming.png")
+    fig.savefig(fig_dir / "swath_matched_hamming.png")
     plt.close(fig)
 
-    # ============================================================ (d) near-range filter everywhere
+    # ============================================================ near-range filter everywhere
     K0, T0 = sc.Ka[0], sc.Ta[0]
     img_d = sc.focus(np.full(sc.nr, K0), np.full(sc.nr, T0))
     qpe_d = np.pi * np.abs(K0 - sc.Ka) * (T0 / 2) ** 2
     n_pi2 = int(np.argmax(qpe_d > np.pi / 2))
     qpe_own = np.pi * np.abs(K0 - sc.Ka) * (sc.Ta / 2) ** 2
-    summary["d_first_cell_QPE_gt_pi2"] = n_pi2
-    summary["d_first_cell_QPE_gt_pi2_R_m"] = float(sc.R[n_pi2])
-    summary["d_QPE_cell_before_after"] = [float(qpe_d[n_pi2 - 1]), float(qpe_d[n_pi2])]
-    summary["d_first_cell_QPE_gt_pi2_own_aperture"] = int(np.argmax(qpe_own > np.pi / 2))
-    summary["d_QPE_far_edge_rad"] = float(qpe_d[-1])
+    summary["nearfilter_first_cell_QPE_gt_pi2"] = n_pi2
+    summary["nearfilter_first_cell_QPE_gt_pi2_R_m"] = float(sc.R[n_pi2])
+    summary["nearfilter_QPE_cell_before_after"] = [float(qpe_d[n_pi2 - 1]), float(qpe_d[n_pi2])]
+    summary["nearfilter_first_cell_QPE_gt_pi2_own_aperture"] = int(np.argmax(qpe_own > np.pi / 2))
+    summary["nearfilter_QPE_far_edge_rad"] = float(qpe_d[-1])
 
-    # ============================================================ (e) three range cells vs theory
+    # ============================================================ three range cells vs theory
     rows_e = []
     curves_e = {}
     for n in (2, 98, 499):
@@ -397,14 +397,14 @@ def main(data_dir: pathlib.Path):
                            peak_loss_theory_dB=20 * np.log10(th["peak"]),
                            peak_loss_vs_matched_dB=20 * np.log10(md["peak"] / mb["peak"]),
                            irw4_matched_m=mb["irw4"]))
-    write_csv(res_dir / "part2_e_nearfilter_vs_theory.csv", rows_e)
+    write_csv(res_dir / "swath_nearfilter_vs_theory.csv", rows_e)
 
     fig = plt.figure(figsize=(7.2, 6.2), constrained_layout=True)
     gs = fig.add_gridspec(3, 3, height_ratios=[1.2, 1, 1])
     ax = fig.add_subplot(gs[0, :2])
     im = overview(ax, img_d, np.abs(img_b).max())
     ax.set(xlabel="azimuth x (m)", ylabel="range cell", title="Near-range filter everywhere: defocus grows with range")
-    fig.colorbar(im, ax=ax, label="dB rel. to (b) peak", shrink=0.9)
+    fig.colorbar(im, ax=ax, label="dB rel. to matched-filter peak", shrink=0.9)
     letter(ax, "a")
     ax = fig.add_subplot(gs[0, 2])
     ax.semilogy(np.arange(sc.nr), qpe_d, color=BLUE, lw=1.2)
@@ -425,7 +425,7 @@ def main(data_dir: pathlib.Path):
         xu = (sl.start + np.arange((sl.stop - sl.start) * 8) / 8 - pos_b) * V / PRF
         ax.plot(xu, np.abs(upsample1d(img_d[n, sl], 8)), color=GREY, lw=2.2, label="measured, near-range filter")
         ax.plot(tau * V, y, "--", color=ORANGE, lw=1, label="theory, chirp-rate mismatch")
-        ax.plot(xu, np.abs(upsample1d(img_b[n, sl], 8)), ":", color=BLUE, lw=1, label="own matched filter (b)")
+        ax.plot(xu, np.abs(upsample1d(img_b[n, sl], 8)), ":", color=BLUE, lw=1, label="own matched filter")
         ax.set(xlim=(-half, half), ylim=(0, 1.05), xlabel="azimuth offset from target (m)",
                ylabel="amplitude (linear)", title=f"Cell {n}: QPE = {qpe_d[n] / np.pi:.2f} pi")
         if k == 2:
@@ -436,11 +436,11 @@ def main(data_dir: pathlib.Path):
     # 2. QPE at the edge of the processed aperture = pi |Ka0 - Ka(n)| (Ta0/2)^2; dotted line: first cell above pi/2.
     # 3. Panels c-e: measured responses (8x band-limited interpolation) vs the analytical response of a chirp of
     #    rate Ka(n), length Ta(n) correlated with the near-range filter; x measured from the target position
-    #    given by the matched-filter image (b).
-    fig.savefig(fig_dir / "fig2_3_nearrange_filter_qpe.png")
+    #    given by the per-cell matched-filter image.
+    fig.savefig(fig_dir / "swath_depth_of_focus.png")
     plt.close(fig)
 
-    # ============================================================ (f) grouping
+    # ============================================================ grouping
     rows_f, imgs_f, qpe_f = [], {}, {}
     for label, thr in (("pi/4", np.pi / 4), ("pi/8", np.pi / 8)):
         groups = make_groups(sc, thr)
@@ -457,15 +457,15 @@ def main(data_dir: pathlib.Path):
                            max_QPE_rad=q.max(), filters_computed=len(groups), runtime_s=t_run,
                            contrast=contrast(img), worst_peak_loss_vs_b_dB=20 * np.log10(min(peaks)),
                            mean_peak_change_vs_b_dB=float(np.mean(20 * np.log10(peaks)))))
-    rows_f.insert(0, dict(threshold="per-cell (b)", n_groups=sc.nr, cells_per_group_typical=1, max_QPE_rad=0.0,
+    rows_f.insert(0, dict(threshold="per-cell matched filter", n_groups=sc.nr, cells_per_group_typical=1, max_QPE_rad=0.0,
                           filters_computed=sc.nr, runtime_s=time_b, contrast=contrast(img_b),
                           worst_peak_loss_vs_b_dB=0.0, mean_peak_change_vs_b_dB=0.0))
-    rows_f.append(dict(threshold="near-range filter (d)", n_groups=1, cells_per_group_typical=sc.nr,
+    rows_f.append(dict(threshold="single near-range filter", n_groups=1, cells_per_group_typical=sc.nr,
                        max_QPE_rad=qpe_d.max(), filters_computed=1, runtime_s=np.nan, contrast=contrast(img_d),
                        worst_peak_loss_vs_b_dB=min(20 * np.log10(measure_row(img_d, n)["peak"] /
                                                                  measure_row(img_b, n)["peak"]) for n in single),
                        mean_peak_change_vs_b_dB=np.nan))
-    write_csv(res_dir / "part2_f_grouping.csv", rows_f)
+    write_csv(res_dir / "swath_filter_grouping.csv", rows_f)
 
     fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.9), constrained_layout=True)
     ax = axs[0]
@@ -477,7 +477,7 @@ def main(data_dir: pathlib.Path):
            title="Saw-tooth QPE inside the groups (first 120 cells)")
     ax.legend(loc="upper right", fontsize=7)
     ax = axs[1]
-    labels = ["per-cell (b)", "pi/8 groups", "pi/4 groups"]
+    labels = ["per-cell filters", "pi/8 groups", "pi/4 groups"]
     imgs = [img_b, imgs_f["pi/8"], imgs_f["pi/4"]]
     marks = ["o", "s", "^"]
     cols = [GREY, ORANGE, BLUE]
@@ -494,10 +494,10 @@ def main(data_dir: pathlib.Path):
     #    aperture length; a cell joins while pi |Ka(n) - Ka_ref| (T_ref/2)^2 stays below the threshold.
     # 2. Panel b: peak amplitude of the isolated targets (range cells 0, 2, 98, 249, 299, 399, 449, 499) after
     #    per-cell, pi/8-grouped and pi/4-grouped compression; band-limited interpolation of the azimuth cut.
-    fig.savefig(fig_dir / "fig2_4_grouping.png")
+    fig.savefig(fig_dir / "swath_filter_grouping.png")
     plt.close(fig)
 
-    # ============================================================ (g) autofocus
+    # ============================================================ autofocus
     K_start = np.full(sc.nr, K0)
     K_est1, q1 = phase_difference(sc, K_start)
     good1 = q1 > 1e3
@@ -511,30 +511,30 @@ def main(data_dir: pathlib.Path):
     # rate of the best-fitting parabola to the exact hyperbolic phase over each aperture:
     # the quartic term (4pi/lam) V^4 t^4 / (8 R^3) lowers the effective rate by (4/lam) V^4/(8R^3) (5/7) (Ta/2)^2
     k_eff = sc.Ka - (4 / LAM) * V ** 4 / (8 * sc.R ** 3) * (5 / 7) * (sc.Ta / 2) ** 2
-    summary["g_expected_Keff_minus_Knominal_near"] = float(k_eff[0] - sc.Ka[0])
-    summary["g_reliable_cells"] = int(good1.sum())
-    summary["g_quality_min_reliable"] = float(q1[good1].min())
-    summary["g_quality_max_rejected"] = float(q1[~good1].max())
-    summary["g_Kfit_minus_Knominal_near"] = float(K_fit2[0] - sc.Ka[0])
-    summary["g_Kfit_minus_Knominal_far"] = float(K_fit2[-1] - sc.Ka[-1])
-    summary["g_iteration_change_max"] = float(np.abs(K_fit2 - K_fit1).max())
-    summary["g_equiv_range_offset_m_at_fixed_V"] = float(coef2[0] * 2 * V ** 2 / LAM - sc.R[0])
-    summary["g_equiv_cell_spacing_m_at_fixed_V"] = float(b * 2 * V ** 2 / LAM)
-    summary["g_equiv_velocity_m_s_at_fixed_R"] = float(np.sqrt(np.mean(K_fit2 / sc.Ka)) * V)
+    summary["autofocus_expected_Keff_minus_Knominal_near"] = float(k_eff[0] - sc.Ka[0])
+    summary["autofocus_reliable_cells"] = int(good1.sum())
+    summary["autofocus_quality_min_reliable"] = float(q1[good1].min())
+    summary["autofocus_quality_max_rejected"] = float(q1[~good1].max())
+    summary["autofocus_Kfit_minus_Knominal_near"] = float(K_fit2[0] - sc.Ka[0])
+    summary["autofocus_Kfit_minus_Knominal_far"] = float(K_fit2[-1] - sc.Ka[-1])
+    summary["autofocus_iteration_change_max"] = float(np.abs(K_fit2 - K_fit1).max())
+    summary["autofocus_equiv_range_offset_m_at_fixed_V"] = float(coef2[0] * 2 * V ** 2 / LAM - sc.R[0])
+    summary["autofocus_equiv_cell_spacing_m_at_fixed_V"] = float(b * 2 * V ** 2 / LAM)
+    summary["autofocus_equiv_velocity_m_s_at_fixed_R"] = float(np.sqrt(np.mean(K_fit2 / sc.Ka)) * V)
     per_row_c = lambda img: np.array([contrast(img[n]) for n in range(sc.nr)])
     rows_g = []
-    for lab, img in (("(d) near-range filter, before autofocus", img_d),
-                     ("(g) after Phase-Difference autofocus", img_g),
-                     ("(b) nominal per-cell matched filter", img_b),
-                     ("(f) pi/8 groups", imgs_f["pi/8"]), ("(f) pi/4 groups", imgs_f["pi/4"]),
-                     ("(c) nominal Hamming", img_h), ("(g) autofocus + Hamming", img_gh)):
+    for lab, img in (("near-range filter, before autofocus", img_d),
+                     ("after Phase-Difference autofocus", img_g),
+                     ("nominal per-cell matched filter", img_b),
+                     ("pi/8 groups", imgs_f["pi/8"]), ("pi/4 groups", imgs_f["pi/4"]),
+                     ("nominal Hamming", img_h), ("autofocus + Hamming", img_gh)):
         pk = [measure_row(img, n) for n in single]
         rows_g.append(dict(image=lab, contrast=contrast(img),
                            mean_peak=float(np.mean([p["peak"] for p in pk])),
                            mean_irw4_m=float(np.mean([p["irw4"] for p in pk])),
                            mean_pslr_dB=float(np.mean([p["pslr"] for p in pk]))))
-    write_csv(res_dir / "part2_g_autofocus_contrast.csv", rows_g)
-    np.savetxt(res_dir / "part2_g_estimated_Ka.csv",
+    write_csv(res_dir / "swath_autofocus_contrast.csv", rows_g)
+    np.savetxt(res_dir / "swath_estimated_Ka.csv",
                np.column_stack([np.arange(sc.nr), sc.R, sc.Ka, K_est1, q1, K_fit2]), delimiter=",",
                header="range_cell,R_nominal_m,Ka_nominal,Ka_PD_first_pass,PD_quality,Ka_autofocus_model",
                comments="", fmt="%.8g")
@@ -555,7 +555,7 @@ def main(data_dir: pathlib.Path):
     cd, cg, cb = per_row_c(img_d), per_row_c(img_g), per_row_c(img_b)
     sel = np.array(single)
     ax.semilogy(sel, cd[sel], "^", color=ORANGE, ms=5, label="before (near-range filter)")
-    ax.semilogy(sel, cb[sel], "o", color=GREY, ms=6, mfc="none", label="nominal per-cell (b)")
+    ax.semilogy(sel, cb[sel], "o", color=GREY, ms=6, mfc="none", label="nominal per-cell filters")
     ax.semilogy(sel, cg[sel], "s", color=BLUE, ms=3.5, label="after autofocus")
     ax.set(xlabel="range cell", ylabel="contrast of the range line",
            title="Contrast per range line (isolated targets)")
@@ -571,17 +571,17 @@ def main(data_dir: pathlib.Path):
         ax.set(xlabel="azimuth x (m)", ylabel="range cell", title=ttl)
         letter(ax, "cd"[k])
     # Methods:
-    # 1. Start: image compressed with the near-range filter everywhere (point d).
+    # 1. Start: image compressed with the near-range filter everywhere (depth-of-focus test).
     # 2. Phase Difference per range cell: dechirp with the current rate, product s(t - T/4) s*(t + T/4), FFT peak
     #    -> residual chirp rate; cells kept when peak/median of the spectrum > 1e3 (cells with scatterers).
     # 3. Robust (Huber) fit of 1/Ka = a + b n over the kept cells, second PD pass around the fit, then every
     #    cell refocused with the fitted Ka(n) and the nominal aperture length.
     # 4. Contrast = std(|I|^2)/mean(|I|^2) of each range line; images in dB of the autofocused maximum,
     #    max-pooled over 4 azimuth samples for display.
-    fig.savefig(fig_dir / "fig2_5_autofocus.png")
+    fig.savefig(fig_dir / "swath_pd_autofocus.png")
     plt.close(fig)
 
-    (res_dir / "part2_summary.json").write_text(json.dumps(summary, indent=2))
+    (res_dir / "swath_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=1))
     for tab in (rows_bc, rows_e, rows_f, rows_g):
         for r in tab:

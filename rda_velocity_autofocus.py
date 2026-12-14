@@ -1,13 +1,13 @@
-"""RIT homework 2026/27, Part I, exercise 1.
+"""Range-Doppler focusing, RCM correction and velocity autofocus (narrow-swath scenes A, B, C).
 
-(a) file1_A: RCM correction + azimuth compression (range-Doppler algorithm),
-    and azimuth compression without RCMC.
-(b) file1_B (and the optional file1_C): focusing with the nominal velocity,
-    then two autofocus techniques (Map Drift and Contrast Optimisation) and
-    the estimate of the platform-velocity error.
+* Scene A (nominal track): range-Doppler focusing with and without range cell
+  migration correction (RCMC).
+* Scenes B and C (unknown along-track velocity error): focusing with the nominal
+  velocity, then Map Drift and Contrast Optimisation autofocus, and the estimate
+  of the platform-velocity error.
 
-Usage:  python part1_rda_autofocus.py [--data DATA_DIR]
-Expects file1_A.mat, file1_B.mat, file1_C.mat in DATA_DIR (default ./data).
+Usage:  python rda_velocity_autofocus.py [--data DATA_DIR]
+Expects scene_A.mat, scene_B.mat and scene_C.mat in DATA_DIR (default ./data).
 Writes figures to ./figures and tables to ./results.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from sar_utils import (Geometry1, contrast, contrast_optimisation, db, focus_2d_exact, load_raw, map_drift,
+from sar_utils import (Geometry, contrast, contrast_optimisation, db, focus_2d_exact, load_raw, map_drift,
                        measure_point_2d, rcm_doppler, rda_focus, simulate_point_target, upsample1d)
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -65,10 +65,10 @@ def main(data_dir: pathlib.Path):
     fig_dir.mkdir(exist_ok=True)
     res_dir.mkdir(exist_ok=True)
 
-    g = Geometry1()
-    A = load_raw(data_dir / "file1_A.mat")
-    B = load_raw(data_dir / "file1_B.mat")
-    C = load_raw(data_dir / "file1_C.mat")
+    g = Geometry()
+    A = load_raw(data_dir / "scene_A.mat")
+    B = load_raw(data_dir / "scene_B.mat")
+    C = load_raw(data_dir / "scene_C.mat")
 
     # ------------------------------------------------------------------ geometry
     Ta, Ka = g.Ta(), g.Ka()
@@ -78,9 +78,9 @@ def main(data_dir: pathlib.Path):
                 azimuth_spacing_m=g.V / g.prf, rcm_at_aperture_edge_m=rcm_max,
                 rcm_in_range_resolution_cells=rcm_max / g.range_res,
                 rcm_in_range_samples=rcm_max / g.dr,
-                rcm_criterion_slides_m=(g.V * Ta) ** 2 / (8 * g.R0))
+                rcm_criterion_m=(g.V * Ta) ** 2 / (8 * g.R0))
 
-    # ------------------------------------------------------------------ (a) file1_A
+    # ------------------------------------------------------------------ scene A: RDA with and without RCMC
     imgA, rd_before, rd_after = rda_focus(A, g.V, g, return_rd=True)
     imgA_nr = rda_focus(A, g.V, g, rcmc=False)
     dxa = g.V / g.prf
@@ -96,15 +96,15 @@ def main(data_dir: pathlib.Path):
     m_sim_ex = measure_point_2d(img_sim_ex / gain, g.row_c, g.col_c, g.dr, dxa)
     m_A_ex = measure_point_2d(focus_2d_exact(A, g.V, g) / gain, g.row_c, g.col_c, g.dr, dxa)
 
-    rows = [dict(case="file1_A, RDA with RCMC", **mA, contrast=contrast(imgA)),
-            dict(case="file1_A, azimuth compression without RCMC", **mA_nr, contrast=contrast(imgA_nr)),
-            dict(case="file1_A, 2nd target (row 41, col 2880), RDA", **others[0], contrast=np.nan),
-            dict(case="file1_A, 3rd target (row 41, col 2980), RDA", **others[1], contrast=np.nan),
+    rows = [dict(case="scene A, RDA with RCMC", **mA, contrast=contrast(imgA)),
+            dict(case="scene A, azimuth compression without RCMC", **mA_nr, contrast=contrast(imgA_nr)),
+            dict(case="scene A, 2nd target (row 41, col 2880), RDA", **others[0], contrast=np.nan),
+            dict(case="scene A, 3rd target (row 41, col 2980), RDA", **others[1], contrast=np.nan),
             dict(case="simulated ideal target, same RDA (processor check)", **m_sim, contrast=np.nan),
             dict(case="simulated ideal target, exact 2-D filter (check)", **m_sim_ex, contrast=np.nan),
-            dict(case="file1_A, exact 2-D filter (check)", **m_A_ex, contrast=np.nan)]
+            dict(case="scene A, exact 2-D filter (check)", **m_A_ex, contrast=np.nan)]
 
-    # --- Figure 1.1: the processing steps on file1_A
+    # --- figure: the processing steps on scene A
     t = (np.arange(g.na) - g.col_c) / g.prf
     rr = (np.arange(g.nr) - g.row_c) * g.dr
     nfa = rd_before.shape[1]
@@ -133,14 +133,14 @@ def main(data_dir: pathlib.Path):
     for ax, s in zip(axs, "abc"):
         letter(ax, s)
     # Methods:
-    # 1. file1_A range-compressed data shown in dB of the maximum, range axis referenced to the scene centre (row 70).
+    # 1. scene A range-compressed data shown in dB of the maximum, range axis referenced to the scene centre (row 70).
     # 2. The dashed curve is the nominal hyperbolic range history for V = 200 m/s, R0 = H/cos(70 deg).
     # 3. Azimuth FFT (zero-padded to 16384) gives the range-Doppler domain; only |fa| <= 300 Hz is shown.
     # 4. RCMC shifts each Doppler line by the exact RCM(fa) of the scene-centre range with a range-FFT phase ramp.
-    fig.savefig(fig_dir / "fig1_1_fileA_rcmc_steps.png")
+    fig.savefig(fig_dir / "rda_rcmc_steps.png")
     plt.close(fig)
 
-    # --- Figure 1.2: focused images and cuts, with and without RCMC
+    # --- figure: focused images and cuts, with and without RCMC
     r0, r1, c0, c1 = 25, 95, 2780, 3080
     ext = [(c0 - g.col_c) * dxa, (c1 - g.col_c) * dxa, (r1 - g.row_c) * g.dr, (r0 - g.row_c) * g.dr]
     ref = np.abs(imgA).max()
@@ -175,18 +175,18 @@ def main(data_dir: pathlib.Path):
     for ax, s in zip((ax1, ax2, ax3, ax4), "abcd"):
         letter(ax, s)
     # Methods:
-    # 1. file1_A focused with the range-Doppler algorithm (RCMC + azimuth matched filter for the scene-centre range).
+    # 1. scene A focused with the range-Doppler algorithm (RCMC + azimuth matched filter for the scene-centre range).
     # 2. Same azimuth matched filter applied without RCMC.
     # 3. Both images in dB relative to the peak of the RCMC image; 300 x 70 sample window around the targets.
     # 4. Cuts through the sample-grid maximum of the scene-centre target in each image, 8x band-limited
     #    interpolation, in dB of the interpolated RCMC peak (range cut also shows the target 1.8 m nearer).
-    fig.savefig(fig_dir / "fig1_2_fileA_focused.png")
+    fig.savefig(fig_dir / "rda_focus_with_without_rcmc.png")
     plt.close(fig)
 
-    # ------------------------------------------------------------------ (b) + optional
+    # ------------------------------------------------------------------ scenes B and C: velocity autofocus
     V_grid = np.arange(140.0, 260.1, 2.0)
     af_rows, curves = [], {}
-    for name, data in (("file1_B", B), ("file1_C", C), ("file1_A", A)):
+    for name, data in (("scene B", B), ("scene C", C), ("scene A", A)):
         img_nom = rda_focus(data, g.V, g)
         V_md, hist, looks_first, looks_last = map_drift(data, g)
         V_co, c_grid, n_eval = contrast_optimisation(data, g, V_grid)
@@ -215,7 +215,7 @@ def main(data_dir: pathlib.Path):
                             az_irw4_autofocus_m=m_af["az_irw4"], rg_irw4_autofocus_m=m_af["rg_irw4"],
                             az_pslr_autofocus_dB=m_af["az_pslr"],
                             az_resolution_expected_m=g.d_az / 2 * g.Ta(V_md) / T_sig))
-    bias = curves["file1_A"]["V_md"] - g.V          # processor bias seen on the nominal data set
+    bias = curves["scene A"]["V_md"] - g.V          # processor bias seen on the nominal data set
     for r in af_rows:
         r["V_map_drift_bias_corrected"] = r["V_map_drift"] - bias
     # where does the small bias come from? Map Drift on noise-free simulated single targets
@@ -226,9 +226,9 @@ def main(data_dir: pathlib.Path):
             af_rows.append(dict(dataset=f"{label}, true V = {Vt:.0f}", V_map_drift=V_sim,
                                 map_drift_iterations=len(h_sim) - 1, dV_map_drift=V_sim - Vt))
 
-    # --- Figures 1.3 / 1.4: nominal vs autofocused image for file1_B and file1_C
-    for fname, name in (("fig1_3_fileB_nominal_vs_autofocus.png", "file1_B"),
-                        ("fig1_5_fileC_nominal_vs_autofocus.png", "file1_C")):
+    # --- figures: nominal vs autofocused image for scenes B and C
+    for fname, name in (("autofocus_scene_B.png", "scene B"),
+                        ("autofocus_scene_C.png", "scene C")):
         cv = curves[name]
         V_af = cv["V_md"]
         ref = np.abs(cv["img_af"]).max()
@@ -269,9 +269,9 @@ def main(data_dir: pathlib.Path):
         fig.savefig(fig_dir / fname)
         plt.close(fig)
 
-    # --- Figure 1.5: autofocus diagnostics
+    # --- figure: autofocus diagnostics
     fig, axs = plt.subplots(2, 2, figsize=(7.2, 5.8), layout="constrained")
-    for ax, name, lim in ((axs[0, 0], "file1_B", 40), (axs[0, 1], "file1_C", 110)):
+    for ax, name, lim in ((axs[0, 0], "scene B", 40), (axs[0, 1], "scene C", 110)):
         cv = curves[name]
         for looks, ls, lw, tag in ((cv["looks_first"], "-", 1.0, "1st iteration"),
                                    (cv["looks_last"], ":", 1.4, "converged")):
@@ -284,16 +284,16 @@ def main(data_dir: pathlib.Path):
     handles, labels = axs[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside upper center", ncol=2, fontsize=7)
     ax = axs[1, 0]
-    markers = {"file1_A": "o", "file1_B": "s", "file1_C": "^"}
-    colours = {"file1_A": GREY, "file1_B": BLUE, "file1_C": ORANGE}
-    for name in ("file1_A", "file1_B", "file1_C"):
+    markers = {"scene A": "o", "scene B": "s", "scene C": "^"}
+    colours = {"scene A": GREY, "scene B": BLUE, "scene C": ORANGE}
+    for name in ("scene A", "scene B", "scene C"):
         h = curves[name]["hist"]
         ax.plot(np.arange(len(h)), h, marker=markers[name], ms=4, color=colours[name], label=name)
     ax.set(xlabel="Map Drift iteration", ylabel="velocity estimate (m/s)",
            title="Map Drift converges in 5-6 iterations")
     ax.legend(loc="center right")
     ax = axs[1, 1]
-    for name in ("file1_A", "file1_B", "file1_C"):
+    for name in ("scene A", "scene B", "scene C"):
         cg = curves[name]["c_grid"]
         ax.plot(V_grid, cg / cg.max(), marker=markers[name], ms=3, color=colours[name], lw=1, label=name)
         ax.axvline(curves[name]["V_md"], color=colours[name], lw=0.8, ls=":")
@@ -309,7 +309,7 @@ def main(data_dir: pathlib.Path):
     #    normalised to its own maximum.
     # 3. Contrast Optimisation: full RDA for each trial velocity (2 m/s grid), contrast = std(I)/mean(I);
     #    dotted vertical lines mark the Map-Drift estimates.
-    fig.savefig(fig_dir / "fig1_4_autofocus_diagnostics.png")
+    fig.savefig(fig_dir / "autofocus_diagnostics.png")
     plt.close(fig)
 
     # ------------------------------------------------------------------ tables
@@ -326,9 +326,9 @@ def main(data_dir: pathlib.Path):
     for r in rows:
         r.pop("row", None)
         r.pop("col", None)
-    write_csv(res_dir / "part1_point_target_metrics.csv", rows)
-    write_csv(res_dir / "part1_autofocus.csv", af_rows)
-    (res_dir / "part1_geometry.json").write_text(json.dumps({k: float(v) for k, v in geom.items()}, indent=2))
+    write_csv(res_dir / "rda_point_target_metrics.csv", rows)
+    write_csv(res_dir / "velocity_autofocus.csv", af_rows)
+    (res_dir / "rda_geometry.json").write_text(json.dumps({k: float(v) for k, v in geom.items()}, indent=2))
     print(json.dumps(geom, indent=1))
     for r in rows:
         print(r["case"], {k: round(v, 4) for k, v in r.items() if k != "case"})

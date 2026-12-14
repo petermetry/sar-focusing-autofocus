@@ -1,4 +1,4 @@
-"""Shared SAR processing and measurement utilities for the RIT homework (Part I).
+"""Shared SAR processing and measurement utilities.
 
 Conventions
 -----------
@@ -19,7 +19,7 @@ C_LIGHT = 3e8
 # I/O
 # --------------------------------------------------------------------------- #
 def load_raw(path):
-    """Return the complex ``raw_signal`` matrix stored in a homework .mat file."""
+    """Return the complex ``raw_signal`` matrix stored in a .mat file."""
     return sio.loadmat(path)["raw_signal"]
 
 
@@ -33,7 +33,7 @@ def db(x, ref=None):
 
 
 def contrast(img):
-    """Intensity contrast std(I)/mean(I), I = |img|^2 (slides SAR_AUTOFOCUS-19)."""
+    """Intensity contrast std(I)/mean(I), I = |img|^2."""
     intensity = np.abs(img) ** 2
     return intensity.std() / intensity.mean()
 
@@ -138,10 +138,10 @@ def measure_point_2d(img, r, c, dx_range, dx_azimuth, win_r=40, os=32):
 
 
 # --------------------------------------------------------------------------- #
-# Part 1: range-Doppler algorithm for a scene centred on one reference range
+# Range-Doppler algorithm for a scene centred on one reference range
 # --------------------------------------------------------------------------- #
-class Geometry1:
-    """Nominal acquisition geometry of exercise 1."""
+class Geometry:
+    """Nominal acquisition geometry of the narrow-swath point-target scenes."""
 
     def __init__(self, H=12.5e3, off_nadir_deg=70.0, lam=0.03, d_az=1.0, V=200.0, prf=1000.0,
                  range_spacing=0.25 / 4, range_res=0.25, nr=140, na=5760):
@@ -167,7 +167,7 @@ def rcm_doppler(fa, V, R0, lam):
     return R0 * (1 / np.sqrt(1 - u ** 2) - 1)
 
 
-def rcmc_rd(spec_az, V, g: Geometry1, pad_r=256):
+def rcmc_rd(spec_az, V, g: Geometry, pad_r=256):
     """Range cell migration correction in the range-Doppler domain.
 
     ``spec_az`` is the azimuth FFT of the range-compressed data (rows = range).
@@ -183,7 +183,7 @@ def rcmc_rd(spec_az, V, g: Geometry1, pad_r=256):
     return np.fft.ifft(s, axis=0)[:nr]
 
 
-def azimuth_filter_1(nfft, V, g: Geometry1, Ta=None):
+def azimuth_filter_1(nfft, V, g: Geometry, Ta=None):
     """Azimuth matched filter (frequency domain) for a target at the scene-centre range.
 
     Reference built in slow time with the exact hyperbolic phase over the
@@ -198,7 +198,7 @@ def azimuth_filter_1(nfft, V, g: Geometry1, Ta=None):
     return np.conj(np.fft.fft(h)) / np.sum(np.abs(h) ** 2)
 
 
-def rda_focus(data, V, g: Geometry1, rcmc=True, pad_a=16384, Ta=None, return_rd=False):
+def rda_focus(data, V, g: Geometry, rcmc=True, pad_a=16384, Ta=None, return_rd=False):
     """Range-Doppler algorithm: azimuth FFT -> (RCMC) -> azimuth matched filter -> IFFT."""
     if Ta is None:
         Ta = min(g.Ta(V), data.shape[1] / g.prf)   # cannot integrate longer than the record
@@ -212,15 +212,15 @@ def rda_focus(data, V, g: Geometry1, rcmc=True, pad_a=16384, Ta=None, return_rd=
     return img
 
 
-def rcmc_time(data, V, g: Geometry1):
+def rcmc_time(data, V, g: Geometry):
     """RCMC in the range-Doppler domain, returned in the slow-time domain."""
     spec = np.fft.fft(data, axis=1)
     return np.fft.ifft(rcmc_rd(spec, V, g), axis=1)
 
 
 # ---------------------------- autofocus ------------------------------------ #
-def map_drift_step(data, V, g: Geometry1, nfft=1 << 16):
-    """One Map-Drift (multilook registration) estimate, slides SAR_AUTOFOCUS-13..15.
+def map_drift_step(data, V, g: Geometry, nfft=1 << 16):
+    """One Map-Drift (multilook registration) estimate of the focus-parameter error.
 
     The RCM-corrected data are dechirped with the reference built for ``V``,
     split into two half-aperture looks, Fourier transformed, and the magnitudes
@@ -251,7 +251,7 @@ def map_drift_step(data, V, g: Geometry1, nfft=1 << 16):
     return V_new, dKa, looks
 
 
-def map_drift(data, g: Geometry1, V0=None, tol=1e-4, max_iter=30):
+def map_drift(data, g: Geometry, V0=None, tol=1e-4, max_iter=30):
     V = g.V if V0 is None else V0
     history, looks_first, looks_last = [V], None, None
     for _ in range(max_iter):
@@ -266,8 +266,8 @@ def map_drift(data, g: Geometry1, V0=None, tol=1e-4, max_iter=30):
     return V, np.array(history), looks_first, looks_last
 
 
-def contrast_optimisation(data, g: Geometry1, V_grid, tol=1e-4):
-    """Contrast Optimisation autofocus (slides SAR_AUTOFOCUS-18..20).
+def contrast_optimisation(data, g: Geometry, V_grid, tol=1e-4):
+    """Contrast Optimisation autofocus.
 
     The full focusing chain (RCMC + azimuth compression) is run for each trial
     velocity; the image intensity contrast is maximised by a coarse grid search
@@ -296,7 +296,7 @@ def contrast_optimisation(data, g: Geometry1, V_grid, tol=1e-4):
     return (a + b) / 2, c_grid, n_eval
 
 
-def focus_2d_exact(data, V, g: Geometry1, pad_r=256, pad_a=16384):
+def focus_2d_exact(data, V, g: Geometry, pad_r=256, pad_a=16384):
     """Check only: range-invariant exact matched filter for the scene-centre range in the 2-D
     frequency domain (removes RCM, secondary range compression and the azimuth chirp at once).
 
@@ -318,7 +318,7 @@ def maxpool_abs(img, fr=1, fa=1):
     return a[:nr, :na].reshape(nr // fr, fr, na // fa, fa).max(axis=(1, 3))
 
 
-def simulate_point_target(g: Geometry1, V, R0=None, x0=0.0, range_res=None):
+def simulate_point_target(g: Geometry, V, R0=None, x0=0.0, range_res=None):
     """Noise-free range-compressed echo of one point target (used only as a processor check)."""
     R0 = g.R0 if R0 is None else R0
     t = (np.arange(g.na) - g.col_c) / g.prf
