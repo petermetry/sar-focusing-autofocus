@@ -1,0 +1,8 @@
+image,contrast,mean_peak,mean_irw4_m,mean_pslr_dB
+"(d) near-range filter, before autofocus",84.5701,0.378951,20.9733,-3.40922
+(g) after Phase-Difference autofocus,177.918,0.999357,0.504598,-13.2626
+(b) nominal per-cell matched filter,177.832,0.999047,0.504705,-13.2566
+(f) pi/8 groups,177.199,0.996447,0.505447,-13.1392
+(f) pi/4 groups,175.607,0.986493,0.508233,-12.6881
+(c) nominal Hamming,156.978,0.999583,0.747824,-41.0026
+(g) autofocus + Hamming,156.99,0.999663,0.7477,-40.8868

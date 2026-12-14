@@ -1,0 +1,5 @@
+threshold,n_groups,cells_per_group_typical,max_QPE_rad,filters_computed,runtime_s,contrast,worst_peak_loss_vs_b_dB,mean_peak_change_vs_b_dB
+per-cell (b),500,1,0,500,0.455076,177.832,0,0
+pi/4,42,12,0.777544,42,0.260203,175.607,-0.281049,-0.110305
+pi/8,84,6,0.353429,84,0.268304,177.199,-0.0720219,-0.022665
+near-range filter (d),1,500,67.7128,1,nan,84.5701,-17.7702,nan
